@@ -101,6 +101,27 @@ class SubmitPayoutRequisitesTest(TestCase):
         self.assertEqual(app.requisite_type, PayoutRequisites.RequisiteType.CARD)
         self.assertEqual(app.status, PayoutRequisites.Status.PENDING)
 
+    def test_card_with_spaces_from_browser_form(self):
+        # Форма группирует номер по 4 цифры (static/js/number-input.js) — так он и приходит на сервер (прогон 07.12).
+        user = _blogger()
+        _verify_identity(user, full_name="Test Bloggerov")
+        self.client.force_login(user)
+        r = self.client.post(reverse("web:payout_requisites"), {
+            "card_number": "8600 1234 5678 9012", "card_holder_name": "Test Bloggerov",
+        }, follow=True)
+        self.assertContains(r, "отправлена на проверку")
+        self.assertEqual(PayoutRequisites.objects.get(user=user).card_number, "8600123456789012")
+
+    def test_account_with_spaces(self):
+        user = _blogger()
+        _verify_identity(user)
+        BloggerProfile.objects.filter(user=user).update(is_ip_confirmed=True, category=BloggerProfile.Category.IP)
+        app = submit_payout_requisites(
+            User.objects.get(pk=user.pk), account_number="2020 8000 9001 2345 6789", bank_mfo=" 00014 ",
+            bank_inn="123 456 789", bank_name="Банк",
+        )
+        self.assertEqual((app.account_number, app.bank_mfo, app.bank_inn), ("20208000900123456789", "00014", "123456789"))
+
     def test_ip_category_requires_account_not_card(self):
         user = _blogger()
         _verify_identity(user)

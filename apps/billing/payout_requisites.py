@@ -64,7 +64,8 @@ def submit_payout_requisites(user, *, card_number="", card_holder_name="", accou
     requisite_type = expected_requisite_type(user)
     fields = {}
     if requisite_type == PayoutRequisites.RequisiteType.CARD:
-        card_number = card_number.strip()
+        # Браузер группирует номер карты по 4 цифры («8600 1234 …») — пробелы не часть номера.
+        card_number = _digits_only(card_number)
         if not card_number.isdigit() or len(card_number) != 16:
             raise PayoutRequisitesError("Номер карты — 16 цифр.")
         profile = getattr(user, "blogger_profile", None)
@@ -76,14 +77,20 @@ def submit_payout_requisites(user, *, card_number="", card_holder_name="", accou
             )
         fields = {"card_number": card_number, "card_holder_name": card_holder_name.strip()}
     else:
-        if not (account_number.strip() and bank_mfo.strip() and bank_name.strip()):
+        account_number, bank_mfo, bank_inn = (_digits_only(v) for v in (account_number, bank_mfo, bank_inn))
+        if not (account_number and bank_mfo and bank_name.strip()):
             raise PayoutRequisitesError("Укажите номер счёта, МФО и название банка.")
         fields = {
-            "account_number": account_number.strip(), "bank_mfo": bank_mfo.strip(),
-            "bank_inn": bank_inn.strip(), "bank_name": bank_name.strip(),
+            "account_number": account_number, "bank_mfo": bank_mfo,
+            "bank_inn": bank_inn, "bank_name": bank_name.strip(),
         }
 
     return PayoutRequisites.objects.create(user=user, requisite_type=requisite_type, **fields)
+
+
+def _digits_only(value):
+    """Номер без пробелов и других разделителей, которые люди ставят при вводе и вставке (8600 1234…, 2020-8000…)."""
+    return "".join((value or "").split()).replace("-", "")
 
 
 @db_transaction.atomic
