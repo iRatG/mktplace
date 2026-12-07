@@ -2,6 +2,7 @@ import re
 from decimal import Decimal
 
 from django import forms
+from django.db import models
 from django.conf import settings
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
@@ -10,10 +11,10 @@ from django.template.loader import render_to_string
 from apps.business_queries.models import Ticket
 from apps.campaigns.models import CONTENT_TYPE_CHOICES, EVIDENCE_CHOICES, SOCIAL_CHOICES, Campaign, DirectOffer
 from apps.campaigns.validation import (
-    budget_committed, campaign_param_errors, card_required_errors, deals_in_cap, past_date_errors, permit_error,
-    scheduled_publication_dates,
+    ACTIVITY_REQUIRED_MESSAGE, budget_committed, campaign_param_errors, card_required_errors, deals_in_cap,
+    is_self_employed_advertiser, past_date_errors, permit_error, scheduled_publication_dates,
 )
-from apps.platforms.models import Category, PermitDocument, Platform
+from apps.platforms.models import Category, PermitDocument, Platform, SelfEmployedActivity
 from apps.profiles.models import AdvertiserProfile, BloggerProfile
 from apps.registration.models import IPApplication, LegalEntityApplication
 from apps.registration.validators import INN_ERROR, is_valid_inn
@@ -75,7 +76,7 @@ class CampaignForm(forms.ModelForm):
     class Meta:
         model = Campaign
         fields = [
-            "name", "category", "subject", "description",
+            "name", "category", "activity", "subject", "description",
             "payment_type", "fixed_price", "budget",
             "cpa_type", "cpa_rate", "cpa_tracking_url",
             "start_date", "end_date", "content_start", "deadline",
@@ -104,6 +105,18 @@ class CampaignForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["category"].queryset = Category.objects.all()
         self.fields["category"].required = False
+        # Самозанятый выбирает вид деятельности из перечня вместо категории (Б-31.10-5, В20); без рекламодателя
+        # (список полей для предложения правок) — оба поля.
+        advertiser = self.instance.advertiser if self.instance.advertiser_id else None
+        self.self_employed = is_self_employed_advertiser(advertiser)
+        current = self.instance.activity_id
+        self.fields["activity"].queryset = SelfEmployedActivity.objects.filter(
+            models.Q(is_active=True) | models.Q(pk=current)
+        )
+        self.fields["activity"].required = False
+        self.fields["activity"].empty_label = "— выберите вид деятельности —"
+        if advertiser is not None:
+            del self.fields["category" if self.self_employed else "activity"]
         self.fields["description"].required = False
         self.fields["subject"].required = False
         # Сроки согласования: пусто — значения по умолчанию (5 и 2 рабочих дня).
@@ -165,6 +178,12 @@ class CampaignForm(forms.ModelForm):
             error = permit_error(SimpleNamespace(category=cleaned.get("category"), advertiser=self.instance.advertiser))
             if error and "category" not in self.errors:
                 self.add_error("category", error)
+            if self.self_employed and not cleaned.get("activity") and "activity" not in self.errors:
+                self.add_error("activity", ACTIVITY_REQUIRED_MESSAGE)
+
+        if self.self_employed:
+            # Категория у самозанятого не выбирается — и старая не остаётся лазейкой.
+            self.instance.category = None
 
         errors = campaign_param_errors(
             payment_type=payment_type,

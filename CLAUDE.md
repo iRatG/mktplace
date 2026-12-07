@@ -219,6 +219,15 @@ honeypot `hp_note` → капча Turnstile, если заданы `TURNSTILE_*`
 ПИНФЛ с другим телефоном и заблокированный аккаунт не проходят (`blogger_registration_error`, `inn_blocked`); повтор с тем же телефоном работает.
 Повторная регистрация и выдача доступа заблокированного не разблокируют. Заявка с занятым ИНН — `has_duplicate`, пометка сотруднику.
 
+### Вид деятельности самозанятого и аккаунт сотрудника (07.12.2026, В20)
+Самозанятый-рекламодатель (`validation.is_self_employed_advertiser`) в кампании выбирает вид деятельности из перечня
+`platforms.SelfEmployedActivity` (72 вида бизнеса, порядок — `position`, правка и «Действует» — Django admin, не удаляются) вместо
+категории: в `CampaignForm` у него нет `category` (и она обнуляется), у остальных нет `activity`; форму создания строить с
+`instance=Campaign(advertiser=...)`. Без вида — нет модерации (`activity_error` в `moderation_error` / `moderation_missing`, правка на
+паузе — форма и API). Список полей формы зависит от рекламодателя — код, перебирающий `CampaignForm.Meta.fields` по форме с
+рекламодателем, пропускает отсутствующие. Сотрудник на боевом сервере — только `manage.py create_staff <email>` (не демо, случайный
+пароль один раз, группа «Регистрация юрлиц»; `--superuser`, `--it-team`, `--reset-password`), см. `docs/DEPLOY.md`.
+
 ### Документы на бренд и лимит оборота
 `CampaignBrandDocument`: отдельный блок на странице кампании, файл видят владелец и сотрудник; при `brand_document_missing` одобрить нельзя.
 Пометка у комиссии — `VAT_NOTE`, контекст `vat_note`. Лимит налога с оборота — `metrics.turnover_limit` (`TURNOVER_LIMIT_BRV`, `BRV_AMOUNT`,

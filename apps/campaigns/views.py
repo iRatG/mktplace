@@ -23,12 +23,12 @@ class CampaignViewSet(viewsets.ModelViewSet):
         user = self.request.user
         if user.role == User.Role.ADVERTISER:
             return Campaign.objects.filter(advertiser=user).select_related(
-                "advertiser", "category"
+                "advertiser", "category", "activity"
             )
         # Исполнители видят активные открытые кампании и закрытые, куда приглашены.
         from .validation import campaigns_visible_to
 
-        return campaigns_visible_to(user).select_related("advertiser", "category")
+        return campaigns_visible_to(user).select_related("advertiser", "category", "activity")
 
     def get_serializer_class(self):
         if self.action in ("create", "update", "partial_update"):

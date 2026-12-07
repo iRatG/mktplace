@@ -68,6 +68,15 @@ IP, имена и пароли серверов — только в `key_param.t
 - `.env.prod` создаётся на самом сервере, секреты генерируются там же (`openssl rand`), с тестового не копируются. В `DJANGO_ALLOWED_HOSTS`
   обязательно `localhost`: healthcheck web идёт на него, без этого autoheal перезапускает web.
 - `create_demo_users` и `seed_demo_data` на боевом сервере не выполняются.
+- Сотрудник (админ панели) — только командой `create_staff`: настоящий, не демо аккаунт, пароль случайный и выводится один раз
+  (передать сотруднику защищённым каналом, в файлы не записывать). Сотрудник сразу в группе «Регистрация юрлиц».
+  ```bash
+  docker exec -it mktplace-web-1 python manage.py create_staff STAFF_EMAIL               # новый сотрудник
+  docker exec -it mktplace-web-1 python manage.py create_staff STAFF_EMAIL --superuser   # + Django admin и журнал ПД
+  docker exec -it mktplace-web-1 python manage.py create_staff STAFF_EMAIL --it-team     # + тикеты ИТ /tickets/
+  docker exec -it mktplace-web-1 python manage.py create_staff STAFF_EMAIL --reset-password  # забыл пароль / блок входа
+  ```
+  Повторный запуск без `--reset-password` пароль не меняет. Email рекламодателя или блогера команда не принимает.
 - Файла сайта nginx нет в репозитории: `/etc/nginx/sites-available/ublogers.uz` — `listen 80`, `server_name ublogers.uz www.ublogers.uz`,
   `include /etc/nginx/snippets/ublogers-limits.conf`, `location /` c `proxy_pass http://127.0.0.1:8080` и заголовками `Host`, `X-Real-IP`,
   `X-Forwarded-For`, `X-Forwarded-Proto`, `client_max_body_size 50M`.

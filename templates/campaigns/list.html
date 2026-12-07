@@ -44,6 +44,8 @@
         </div>
         {% if campaign.category %}
         <div class="mt-2 text-xs text-orange-600 bg-orange-50 inline-block px-2 py-0.5 rounded">{{ campaign.category.name }}</div>
+        {% elif campaign.activity %}
+        <div class="mt-2 text-xs text-orange-600 bg-orange-50 inline-block px-2 py-0.5 rounded">{{ campaign.activity.name }}</div>
         {% endif %}
         <div class="mt-4 pt-3 border-t border-gray-200">
             <a href="{% url 'web:campaign_detail' campaign.pk %}"

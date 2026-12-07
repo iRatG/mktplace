@@ -41,6 +41,20 @@
                 {% for error in form.name.errors %}<p class="text-red-600 text-xs mt-1" data-error-for="name">{{ error }}</p>{% endfor %}
             </div>
 
+            {% if "activity" in form.fields and "category" not in form.fields %}
+            <div>
+                <label for="id_activity" class="block text-sm text-gray-700 mb-1">Вид деятельности <span class="text-xs text-gray-500" data-for-moderation>(нужно для модерации)</span></label>
+                <input type="search" id="activity-search" class="input-dark mb-2" placeholder="Поиск по перечню: например, реклама, ремонт, выпечка" autocomplete="off" aria-controls="id_activity">
+                <select name="activity" id="id_activity" {% if form.activity.errors %}aria-invalid="true" {% endif %}class="input-dark">
+                    <option value="">— выберите вид деятельности —</option>
+                    {% for activity in form.fields.activity.queryset %}
+                    <option value="{{ activity.pk }}" {% if form.activity.value|stringformat:"s" == activity.pk|stringformat:"s" %}selected{% endif %}>{{ activity.name }}</option>
+                    {% endfor %}
+                </select>
+                <p class="text-xs text-gray-500 mt-1">Самозанятый рекламирует только разрешённые виды деятельности — выберите свой из перечня.</p>
+                {% for error in form.activity.errors %}<p class="text-red-600 text-xs mt-1" data-error-for="activity">{{ error }}</p>{% endfor %}
+            </div>
+            {% else %}
             <div>
                 <label for="id_category" class="block text-sm text-gray-700 mb-1">Категория</label>
                 <select name="category" id="id_category" {% if form.category.errors %}aria-invalid="true" {% endif %}class="input-dark">
@@ -51,6 +65,7 @@
                 </select>
                 {% for error in form.category.errors %}<p class="text-red-600 text-xs mt-1" data-error-for="category">{{ error }}</p>{% endfor %}
             </div>
+            {% endif %}
 
             <div>
                 <label for="id_subject" class="block text-sm text-gray-700 mb-1">Что рекламируем <span class="text-xs text-gray-500" data-for-moderation>(нужно для модерации)</span></label>
@@ -323,6 +338,22 @@
 {% block extra_scripts %}
 <script src="{% static 'js/number-input.js' %}"></script>
 <script src="{% static 'js/form-errors.js' %}"></script>
+<script>
+// Поиск по перечню видов деятельности самозанятого: скрывает виды, где нет набранного текста (выбранный — всегда виден).
+(function () {
+    var search = document.getElementById("activity-search");
+    var select = document.getElementById("id_activity");
+    if (!search || !select) return;
+    search.addEventListener("input", function () {
+        var query = search.value.trim().toLowerCase();
+        Array.prototype.forEach.call(select.options, function (option) {
+            var match = !option.value || option.selected || option.text.toLowerCase().indexOf(query) !== -1;
+            option.hidden = !match;
+            option.disabled = !match && !option.selected;
+        });
+    });
+})();
+</script>
 <script>
 (function () {
     // Тип оплаты: показать цену за размещение или блок CPA.

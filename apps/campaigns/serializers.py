@@ -11,6 +11,7 @@ class CampaignSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(
         source="category.name", read_only=True, default=None
     )
+    activity_name = serializers.CharField(source="activity.name", read_only=True, default=None)
     responses_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -22,6 +23,8 @@ class CampaignSerializer(serializers.ModelSerializer):
             "description",
             "category",
             "category_name",
+            "activity",
+            "activity_name",
             "subject",
             "image",
             "content_types",
@@ -86,6 +89,7 @@ class CampaignCreateSerializer(serializers.ModelSerializer):
             "name",
             "description",
             "category",
+            "activity",
             "subject",
             "image",
             "content_types",
@@ -167,6 +171,7 @@ class CampaignCreateSerializer(serializers.ModelSerializer):
             committed_budget=budget_committed(self.instance),
             publication_dates=scheduled_publication_dates(self.instance),
         )
+        self._check_activity(attrs, value, errors)
         if self.instance is not None and self.instance.status == Campaign.Status.PAUSED:
             from types import SimpleNamespace
 
@@ -187,6 +192,29 @@ class CampaignCreateSerializer(serializers.ModelSerializer):
         if errors:
             raise serializers.ValidationError(errors)
         return attrs
+
+    def _check_activity(self, attrs, value, errors):
+        """Самозанятый — вид деятельности из перечня вместо категории (Б-31.10-5, В20), остальные — категория."""
+        from .validation import (
+            ACTIVITY_NOT_FOR_YOU_MESSAGE, ACTIVITY_REQUIRED_MESSAGE, CATEGORY_NOT_FOR_SELF_EMPLOYED_MESSAGE,
+            is_self_employed_advertiser,
+        )
+
+        advertiser = self.instance.advertiser if self.instance is not None else self.context["request"].user
+        activity = attrs.get("activity")
+        if not is_self_employed_advertiser(advertiser):
+            if activity is not None:
+                errors.setdefault("activity", ACTIVITY_NOT_FOR_YOU_MESSAGE)
+            return
+        if attrs.get("category") is not None:
+            errors.setdefault("category", CATEGORY_NOT_FOR_SELF_EMPLOYED_MESSAGE)
+        current = self.instance.activity_id if self.instance is not None else None
+        if activity is not None and not activity.is_active and activity.pk != current:
+            errors.setdefault("activity", "Этот вид деятельности снят с использования — выберите другой из перечня.")
+        if self.instance is not None and self.instance.status == Campaign.Status.PAUSED and not value("activity"):
+            errors.setdefault("activity", ACTIVITY_REQUIRED_MESSAGE)
+        # Старая категория у самозанятого не остаётся лазейкой.
+        attrs["category"] = None
 
     def create(self, validated_data):
         request = self.context["request"]

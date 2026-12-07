@@ -412,6 +412,12 @@
                     <dd class="font-medium text-gray-900">{{ campaign.category.name }}</dd>
                 </div>
                 {% endif %}
+                {% if campaign.activity %}
+                <div class="flex justify-between gap-4">
+                    <dt class="text-gray-500">Вид деятельности</dt>
+                    <dd class="font-medium text-gray-900 text-right">{{ campaign.activity.name }}</dd>
+                </div>
+                {% endif %}
             </dl>
         </div>
 

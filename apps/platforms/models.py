@@ -32,6 +32,25 @@ class Category(models.Model):
         return self.name
 
 
+class SelfEmployedActivity(models.Model):
+    """Вид деятельности самозанятого — перечень бизнеса 07.12.2026 (Б-31.10-5, В20).
+
+    Самозанятый-рекламодатель выбирает его в кампании вместо категории. Порядок задаёт бизнес (частые — наверху);
+    вид, на который ссылаются кампании, не удаляют, а снимают «Действует»."""
+
+    name = models.CharField("Название", max_length=255, unique=True)
+    position = models.PositiveIntegerField("Порядок", default=0)
+    is_active = models.BooleanField("Действует", default=True)
+
+    class Meta:
+        verbose_name = "Вид деятельности самозанятого"
+        verbose_name_plural = "Виды деятельности самозанятых"
+        ordering = ["position", "name"]
+
+    def __str__(self):
+        return self.name
+
+
 class PermitDocument(models.Model):
     """Разрешительный документ пользователя для регулируемой категории (REQ-2).
 

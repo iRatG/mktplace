@@ -106,9 +106,9 @@ def campaign_list(request):
     from django.core.paginator import Paginator
     user = request.user
     if user.is_staff:
-        qs = Campaign.objects.all().select_related("category").order_by("-created_at")
+        qs = Campaign.objects.all().select_related("category", "activity").order_by("-created_at")
     elif user.role == User.Role.ADVERTISER:
-        qs = Campaign.objects.filter(advertiser=user).select_related("category").order_by("-created_at")
+        qs = Campaign.objects.filter(advertiser=user).select_related("category", "activity").order_by("-created_at")
     else:
         # Метка «вы откликались» в каталоге (QA camp_test_3, шаг 7.1): статус последнего отклика блогера.
         from django.db.models import OuterRef, Subquery
@@ -117,7 +117,7 @@ def campaign_list(request):
         from apps.campaigns.validation import campaigns_visible_to
 
         qs = (
-            campaigns_visible_to(user).select_related("category")
+            campaigns_visible_to(user).select_related("category", "activity")
             .annotate(my_response_status=Subquery(last_response.values("status")[:1]))
             .order_by("-created_at")
         )
@@ -238,7 +238,8 @@ def campaign_create(request):
         messages.error(request, "Только рекламодатели могут создавать кампании.")
         return _redirect_dashboard(request.user)
 
-    form = CampaignForm(request.POST or None)
+    # Форма знает рекламодателя: самозанятому — вид деятельности вместо категории.
+    form = CampaignForm(request.POST or None, instance=Campaign(advertiser=request.user))
     if request.method == "POST" and form.is_valid():
         campaign = form.save(commit=False)
         campaign.advertiser = request.user

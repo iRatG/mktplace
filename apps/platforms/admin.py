@@ -1,7 +1,19 @@
 from django.contrib import admin
 from django.utils.translation import gettext_lazy as _
 
-from .models import Category, Platform
+from .models import Category, Platform, SelfEmployedActivity
+
+
+@admin.register(SelfEmployedActivity)
+class SelfEmployedActivityAdmin(admin.ModelAdmin):
+    list_display = ("name", "position", "is_active")
+    list_editable = ("position", "is_active")
+    list_filter = ("is_active",)
+    search_fields = ("name",)
+
+    def has_delete_permission(self, request, obj=None):
+        # Вид из перечня не удаляют — снимают «Действует» (на него могут ссылаться кампании).
+        return False
 
 
 @admin.register(Category)

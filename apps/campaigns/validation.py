@@ -236,6 +236,26 @@ def permit_error(campaign):
             f"«Разрешительные документы» и дождитесь подтверждения — без него кампания не публикуется.")
 
 
+ACTIVITY_REQUIRED_MESSAGE = "Выберите вид деятельности из перечня для самозанятых — без него кампанию нельзя отправить на модерацию."
+ACTIVITY_NOT_FOR_YOU_MESSAGE = "Вид деятельности выбирает только самозанятый рекламодатель — укажите категорию."
+CATEGORY_NOT_FOR_SELF_EMPLOYED_MESSAGE = "Самозанятый выбирает вид деятельности из перечня, а не категорию."
+
+
+def is_self_employed_advertiser(user):
+    """Рекламодатель-самозанятый: в кампании — вид деятельности из перечня вместо категории (Б-31.10-5, В20)."""
+    from apps.profiles.models import AdvertiserProfile
+
+    profile = getattr(user, "advertiser_profile", None) if user is not None else None
+    return profile is not None and profile.category == AdvertiserProfile.Category.SELF_EMPLOYED
+
+
+def activity_error(campaign):
+    """Кампания самозанятого без вида деятельности не уходит на модерацию — сообщение или None."""
+    if campaign.activity_id is None and is_self_employed_advertiser(campaign.advertiser):
+        return ACTIVITY_REQUIRED_MESSAGE
+    return None
+
+
 def _not_expired_q(today):
     from django.db.models import Q
 
@@ -251,7 +271,8 @@ def moderation_error(campaign):
     if missing:
         names = ", ".join(CARD_REQUIRED_FOR_MODERATION[name] for name in missing)
         return f"Заполните в карточке кампании: {names} — без них кампанию нельзя отправить на модерацию."
-    return permit_error(campaign) or min_budget_error(campaign) or campaign_limit_error(campaign)
+    return (activity_error(campaign) or permit_error(campaign) or min_budget_error(campaign)
+            or campaign_limit_error(campaign))
 
 
 def min_budget_error(campaign):
@@ -313,6 +334,8 @@ def moderation_missing(campaign):
         missing.append("даты начала и окончания кампании")
     empty = card_required_errors({name: getattr(campaign, name) for name in CARD_REQUIRED_FOR_MODERATION})
     missing += [CARD_REQUIRED_FOR_MODERATION[name] for name in CARD_REQUIRED_FOR_MODERATION if name in empty]
+    if activity_error(campaign):
+        missing.append("вид деятельности из перечня для самозанятых")
     if permit_error(campaign):
         missing.append(f"подтверждённый разрешительный документ для категории «{campaign.category.name}»")
     if min_budget_error(campaign) or campaign_limit_error(campaign):

@@ -82,6 +82,15 @@ class Campaign(models.Model):
         blank=True,
         related_name="campaigns",
     )
+    activity = models.ForeignKey(
+        "platforms.SelfEmployedActivity",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name="campaigns",
+        verbose_name="Вид деятельности",
+        help_text="Только у самозанятого рекламодателя — вместо категории (перечень бизнеса 07.12.2026)",
+    )
     image = models.ImageField(upload_to="campaign_images/", null=True, blank=True)
     brand_document_requested_at = models.DateTimeField(
         null=True, blank=True, help_text="Модератор запросил документ на бренд: без него кампанию не одобрить",

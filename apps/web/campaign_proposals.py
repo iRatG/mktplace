@@ -20,6 +20,7 @@ LABELS = {
     "name": "Название",
     "description": "Описание",
     "category": "Категория",
+    "activity": "Вид деятельности",
     "subject": "Что рекламируем",
     "payment_type": "Тип оплаты",
     "fixed_price": "Цена за размещение",
@@ -88,8 +89,8 @@ def form_data_from_campaign(campaign):
     for name in CampaignForm.Meta.fields:
         if name in LIST_FIELDS:
             data.setlist(name, [str(v) for v in (getattr(campaign, name) or [])])
-        elif name == "category":
-            data[name] = str(campaign.category_id or "")
+        elif name in ("category", "activity"):
+            data[name] = str(getattr(campaign, f"{name}_id") or "")
         else:
             data[name] = _raw(getattr(campaign, name))
     return data
@@ -114,6 +115,9 @@ def compute_changes(campaign, form):
     old = form_data_from_campaign(campaign)
     changes = {}
     for name in CampaignForm.Meta.fields:
+        if name not in form.fields:
+            # У формы конкретного рекламодателя одного из полей «Категория» / «Вид деятельности» нет.
+            continue
         field = form.fields[name]
         if name in LIST_FIELDS:
             old_raw, new_raw = old.getlist(name), form.data.getlist(name)
